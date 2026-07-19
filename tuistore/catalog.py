@@ -201,22 +201,22 @@ _SRC_ORDER = {"official": 0, "readme": 1, "inferred": 2}
 def _prefer_uv(entry: Entry) -> None:
     """Make `uv tool install` the default for Python tools. If any pip/pipx/uv
     method names a package, canonicalize a single uv method that inherits the
-    most-trusted package name + source — so uv wins over pip/pipx/brew and uses
-    the README-verified package name rather than a guess."""
-    from .installed import pkg_from_command
+    most-trusted package target + source — so uv wins over pip/pipx/brew and uses
+    the README-verified package target rather than a guess."""
+    from .installed import install_target_from_command
     from .installer import make
 
-    best_src, best_pkg = None, None
+    best_src, best_target = None, None
     for m in entry.methods:
         if m.kind in ("uv", "pipx", "pip"):
-            pkg = pkg_from_command(m.kind, m.command)
-            if pkg and (best_src is None
-                        or _SRC_ORDER.get(m.source, 9) < _SRC_ORDER.get(best_src, 9)):
-                best_src, best_pkg = m.source, pkg
-    if not best_pkg:
+            target = install_target_from_command(m.kind, m.command)
+            if target and (best_src is None
+                           or _SRC_ORDER.get(m.source, 9) < _SRC_ORDER.get(best_src, 9)):
+                best_src, best_target = m.source, target
+    if not best_target:
         return
     entry.methods = [m for m in entry.methods if m.kind != "uv"]
-    entry.methods.insert(0, make("uv", f"uv tool install {best_pkg}",
+    entry.methods.insert(0, make("uv", f"uv tool install {best_target}",
                                  source=best_src, note="python tool"))
 
 

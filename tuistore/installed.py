@@ -113,8 +113,8 @@ def _cargo_pkg(command: str) -> str | None:
     return None
 
 
-def pkg_from_command(kind: str, command: str) -> str | None:
-    """Best-effort package / target name from an install command."""
+def install_target_from_command(kind: str, command: str) -> str | None:
+    """Extract the raw install target (e.g., a URL or 'ruff') from a command."""
     if kind in ("script", "source"):
         return None
     if kind in ("cargo", "cargo-binstall"):
@@ -125,28 +125,32 @@ def pkg_from_command(kind: str, command: str) -> str | None:
         if t.lower() not in _NOISE and not t.startswith("-")
     ]
     if kind == "go":
-        # go install github.com/owner/repo/cmd/tool@latest -> "tool"
-        for t in cands:
-            if "/" in t or "@" in t:
-                return t.split("@")[0].rstrip("/").split("/")[-1]
-        return cands[-1].split("@")[0] if cands else None
-    # resolve URLs to their repo basename (the package name for VCS installs)
-    resolved = []
-    for t in cands:
-        if t.startswith(("http://", "https://", "git+", "ssh://")):
-            # git+https://github.com/owner/repo → "repo"
-            bare = t.split("+", 1)[-1] if "+" in t else t
-            name = bare.rstrip("/").rsplit("/", 1)[-1]
-            if name.endswith(".git"):
-                name = name[:-4]
-            if name:
-                resolved.append(name)
-        else:
-            resolved.append(t)
-    cands = resolved
+        return cands[-1] if cands else None
+
     if not cands:
         return None
-    pkg = cands[0].split("@")[0]
+    return cands[0]
+
+
+def pkg_from_command(kind: str, command: str) -> str | None:
+    """Best-effort package name from an install command (resolved to repo basename for URLs)."""
+    target = install_target_from_command(kind, command)
+    if not target:
+        return None
+
+    if kind == "go":
+        if "/" in target or "@" in target:
+            return target.split("@")[0].rstrip("/").split("/")[-1]
+        return target.split("@")[0]
+
+    if target.startswith(("http://", "https://", "git+", "ssh://")):
+        bare = target.split("+", 1)[-1] if "+" in target else target
+        name = bare.rstrip("/").rsplit("/", 1)[-1]
+        if name.endswith(".git"):
+            name = name[:-4]
+        return name or None
+
+    pkg = target.split("@")[0]
     # a tap-qualified brew formula (user/tap/formula) installs with the full
     # path but updates/uninstalls with the bare formula name.
     if kind == "brew" and "/" in pkg:
