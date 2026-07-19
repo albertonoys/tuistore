@@ -134,7 +134,8 @@ def _install_one(name: str, *, yes: bool, dry_run: bool, method_kind: str | None
               f"finish building; not marked as installed")
     elif code == 0:
         record_install(entry.slug, entry.name, chosen)
-        if verify_landed(entry.name, entry.methods):
+        if verify_landed(entry.name, entry.methods,
+                         kind=chosen.kind, command=chosen.command):
             print(f"✓ installed {entry.name} — manage with `tuistore update/remove {entry.name}`")
         else:
             print(f"⚠ {entry.name}: the command exited cleanly but no new binary showed up on "
