@@ -2,7 +2,9 @@
 
 import unittest
 
-from tuistore.installed import pkg_from_command
+from tuistore.installed import (
+    pkg_from_command, _heal_pkg, uninstall_command, update_command,
+)
 
 
 class PkgFromCommandVcsUrlTest(unittest.TestCase):
@@ -46,6 +48,54 @@ class PkgFromCommandPlainTest(unittest.TestCase):
 
     def test_script_returns_none(self):
         self.assertIsNone(pkg_from_command("script", "curl -sSf https://example.com | sh"))
+
+
+class HealPkgTest(unittest.TestCase):
+    """_heal_pkg re-derives a clean package name from stale ledger records."""
+
+    def test_clean_pkg_passed_through(self):
+        rec = {"kind": "uv", "command": "uv tool install ruff", "pkg": "ruff"}
+        self.assertEqual(_heal_pkg(rec), "ruff")
+
+    def test_git_url_healed(self):
+        rec = {"kind": "uv",
+               "command": "uv tool install git+https://github.com/Gheat1/ricekit",
+               "pkg": "git+https://github.com/Gheat1/ricekit"}
+        self.assertEqual(_heal_pkg(rec), "ricekit")
+
+    def test_https_url_healed(self):
+        rec = {"kind": "pipx",
+               "command": "pipx install https://github.com/owner/tool",
+               "pkg": "https://github.com/owner/tool"}
+        self.assertEqual(_heal_pkg(rec), "tool")
+
+    def test_empty_pkg_rederived(self):
+        rec = {"kind": "brew", "command": "brew install bat", "pkg": ""}
+        self.assertEqual(_heal_pkg(rec), "bat")
+
+
+class StaleLedgerCommandTest(unittest.TestCase):
+    """uninstall/update commands work even with old URL-valued ledger entries."""
+
+    def test_uninstall_with_stale_url_pkg(self):
+        rec = {"kind": "uv",
+               "command": "uv tool install git+https://github.com/Gheat1/ricekit",
+               "pkg": "git+https://github.com/Gheat1/ricekit",
+               "bin": "git+https://github.com/Gheat1/ricekit"}
+        cmd = uninstall_command(rec)
+        self.assertEqual(cmd, "uv tool uninstall ricekit")
+
+    def test_update_with_stale_url_pkg(self):
+        rec = {"kind": "uv",
+               "command": "uv tool install git+https://github.com/Gheat1/ricekit",
+               "pkg": "git+https://github.com/Gheat1/ricekit"}
+        cmd = update_command(rec)
+        self.assertEqual(cmd, "uv tool upgrade ricekit")
+
+    def test_uninstall_with_clean_pkg(self):
+        rec = {"kind": "brew", "command": "brew install bat",
+               "pkg": "bat", "bin": "bat"}
+        self.assertEqual(uninstall_command(rec), "brew uninstall bat")
 
 
 if __name__ == "__main__":

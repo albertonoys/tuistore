@@ -205,8 +205,22 @@ _UPDATE = {
 }
 
 
+def _heal_pkg(rec: dict) -> str:
+    """Return a clean package name from a ledger record.
+
+    Old records may have a raw URL as the ``pkg`` value (written before the
+    VCS-URL fix in ``pkg_from_command``).  When that happens, re-derive the
+    name from the stored command so uninstall/update still work.
+    """
+    pkg = rec.get("pkg", "")
+    if pkg and not pkg.startswith(("http://", "https://", "git+", "ssh://")):
+        return pkg
+    return pkg_from_command(rec.get("kind", ""), rec.get("command", "")) or ""
+
+
 def uninstall_command(rec: dict) -> str | None:
-    kind, pkg, binn = rec.get("kind", ""), rec.get("pkg", ""), rec.get("bin", "")
+    kind, binn = rec.get("kind", ""), rec.get("bin", "")
+    pkg = _heal_pkg(rec)
     tmpl = _UNINSTALL.get(kind)
     if not tmpl or not (pkg or binn):
         return None
@@ -214,7 +228,8 @@ def uninstall_command(rec: dict) -> str | None:
 
 
 def update_command(rec: dict) -> str | None:
-    kind, pkg = rec.get("kind", ""), rec.get("pkg", "")
+    kind = rec.get("kind", "")
+    pkg = _heal_pkg(rec)
     if kind == "go":
         # re-run the original `go install …@latest`
         return rec.get("command")
