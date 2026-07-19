@@ -268,6 +268,15 @@ ESSENTIAL_BREW = {  # keyed by owner/repo slug
     "aome510/spotify-player": "spotify_player",
 }
 
+# Known binary aliases for tools whose executable name differs from their package/repo name.
+# Included in the catalog so clients can accurately detect them on PATH without code updates.
+BIN_ALIASES = {
+    "BurntSushi/ripgrep": ["rg"],
+    "ClementTsang/bottom": ["btm"],
+    "dandavison/delta": ["delta"],
+    "sharkdp/fd": ["fd", "fdfind"],
+    "sharkdp/bat": ["bat", "batcat"],
+}
 
 # ── 1. parse awesome-tuis ───────────────────────────────────────────────────
 _H2 = re.compile(r"<h2>(.*?)</h2>", re.IGNORECASE)
@@ -498,6 +507,11 @@ async def amain(args) -> None:
     for e in entries:
         e.pop("_methods", None)
         e.pop("_essential", None)
+        r = parse_repo(e["url"])
+        if r:
+            slug = f"{r[0]}/{r[1]}"
+            if slug in BIN_ALIASES:
+                e["binary"] = BIN_ALIASES[slug]
 
     doc = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
