@@ -282,20 +282,40 @@ def candidate_bins(name: str, methods: list[Method]) -> set[str]:
             cands.add(p.lower())
     return {c for c in cands if len(c) >= 2}
 
+_MANAGER_QUERY: dict = {}  # kind → fn() -> set[str]; populated after helpers
 
-def verify_landed(name: str, methods: list[Method]) -> bool:
-    """True if a real binary shows up on PATH after an install exits 0.
 
-    A command exiting 0 only means *that command* succeeded — e.g. `cargo
-    run --release` from a fresh clone exits 0 after just opening a wizard for
-    one session, leaving nothing installed (github.com/Gheat1/tuistore/issues/3).
-    This is a light, non-executing safety net: it checks the binary actually
-    resolves, it never runs the tool itself (which would risk false positives
-    on tools with no --version flag, interactive prompts, etc).
+def verify_landed(name: str, methods: list[Method],
+                  kind: str | None = None,
+                  command: str | None = None) -> bool:
+    """True if the tool can be found after an install exits 0.
+
+    First checks the PATH for a matching binary (fast, no subprocess).
+    If that misses — which happens when the installed binary name differs from
+    the catalog entry name (e.g. ricekit → ricekit-gallery) — falls back to
+    asking the package manager itself whether it reports the package as
+    installed, the same approach ``status()`` already uses for detection.
+
+    ``kind`` / ``command`` are the method that was just run; when provided they
+    let the fallback target the exact manager instead of guessing.
     """
     refresh_path()
     bins = path_binaries()
-    return any(c in bins for c in candidate_bins(name, methods))
+    if any(c in bins for c in candidate_bins(name, methods)):
+        return True
+
+    # fast path missed — ask the package manager that just ran
+    query_fn = _MANAGER_QUERY.get(kind or "")
+    if query_fn is not None:
+        pkg = pkg_from_command(kind, command) if command else None
+        installed = query_fn()
+        cands = {name.lower()}
+        if pkg:
+            cands.add(pkg.lower())
+        if any(c in installed for c in cands):
+            return True
+
+    return False
 
 
 def status(slug: str, name: str, methods: list[Method], ledger: dict,
@@ -365,6 +385,15 @@ def _cargo_installed() -> set[str]:
             names.add(ln.split()[0].lower())  # "name vX.Y.Z:"
     return names
 
+
+_MANAGER_QUERY.update({
+    "brew": _brew_installed,
+    "uv": _uv_installed,
+    "pipx": _pipx_installed,
+    "npm": _npm_installed,
+    "cargo": _cargo_installed,
+    "cargo-binstall": _cargo_installed,
+})
 
 def scan_installed(env) -> dict[str, set[str]]:
     """Ask each present package manager what it has installed. Slow-ish

@@ -956,7 +956,8 @@ class StoreApp(KitApp):
             self.render_detail(entry)
         self.render_results(preserve=True)
         self._build_sidebar()
-        return inst.verify_landed(entry.name, entry.methods)
+        return inst.verify_landed(entry.name, entry.methods,
+                                   kind=method.kind, command=method.command)
 
     # ── compose ────────────────────────────────────────────────────────
     class _Search(Input):
