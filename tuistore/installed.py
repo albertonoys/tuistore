@@ -243,8 +243,10 @@ def refresh_path() -> None:
         pass  # path_binaries was replaced (e.g. in tests) — nothing to clear
 
 
-def candidate_bins(name: str, methods: list[Method]) -> set[str]:
+def candidate_bins(name: str, methods: list[Method], catalog_binary: list[str] | None = None) -> set[str]:
     cands = {name.lower()}
+    if catalog_binary:
+        cands.update(b.lower() for b in catalog_binary)
     for m in methods:
         p = pkg_from_command(m.kind, m.command)
         if p:
@@ -252,7 +254,7 @@ def candidate_bins(name: str, methods: list[Method]) -> set[str]:
     return {c for c in cands if len(c) >= 2}
 
 
-def verify_landed(name: str, methods: list[Method]) -> bool:
+def verify_landed(name: str, methods: list[Method], catalog_binary: list[str] | None = None) -> bool:
     """True if a real binary shows up on PATH after an install exits 0.
 
     A command exiting 0 only means *that command* succeeded — e.g. `cargo
@@ -264,11 +266,12 @@ def verify_landed(name: str, methods: list[Method]) -> bool:
     """
     refresh_path()
     bins = path_binaries()
-    return any(c in bins for c in candidate_bins(name, methods))
+    return any(c in bins for c in candidate_bins(name, methods, catalog_binary))
 
 
 def status(slug: str, name: str, methods: list[Method], ledger: dict,
            bins: frozenset[str] | None = None,
+           catalog_binary: list[str] | None = None,
            pkgs: dict[str, set[str]] | None = None) -> str | None:
     """"managed" (installed by tuistore), "present" (on PATH or in a package
     manager's installed list), or None."""
@@ -276,7 +279,7 @@ def status(slug: str, name: str, methods: list[Method], ledger: dict,
         return "managed"
     if bins is None:
         bins = path_binaries()
-    if any(c in bins for c in candidate_bins(name, methods)):
+    if any(c in bins for c in candidate_bins(name, methods, catalog_binary)):
         return "present"
     # manager-aware: a tool whose binary name differs from its package name
     # (bottom->btm, ripgrep->rg, git-delta->delta) still shows as installed

@@ -30,6 +30,7 @@ class Entry:
     featured: bool = False
     author_note: str = ""            # a line shown for Gheat's own tools
     methods: list[Method] = field(default_factory=list)
+    binary: list[str] = field(default_factory=list)
 
     # ── derived ────────────────────────────────────────────────────────
     @property
@@ -65,6 +66,8 @@ class Entry:
             d["author_note"] = self.author_note
         if self.methods:
             d["methods"] = [m.to_dict() for m in self.methods]
+        if self.binary:
+            d["binary"] = self.binary
         return d
 
     @classmethod
@@ -82,6 +85,7 @@ class Entry:
             featured=d.get("featured", False),
             author_note=d.get("author_note", ""),
             methods=[Method.from_dict(m) for m in d.get("methods", [])],
+            binary=d.get("binary", []),
         )
 
 

@@ -922,10 +922,9 @@ class StoreApp(KitApp):
 
     # ── installed status ───────────────────────────────────────────────
     def status_of(self, entry: Entry) -> str | None:
-        """"managed" (via tuistore), "present" (on PATH or in a package
-        manager's installed list), or None."""
+        """"managed" (via tuistore), "present" (on PATH), or None."""
         return inst.status(entry.slug, entry.name, entry.methods, self.ledger,
-                           self._bins, self._pkgs)
+                           self._bins, catalog_binary=entry.binary, pkgs=self._pkgs)
 
     @work(exclusive=True, group="scan", thread=True)
     def scan_managers(self) -> None:
@@ -956,7 +955,7 @@ class StoreApp(KitApp):
             self.render_detail(entry)
         self.render_results(preserve=True)
         self._build_sidebar()
-        return inst.verify_landed(entry.name, entry.methods)
+        return inst.verify_landed(entry.name, entry.methods, catalog_binary=entry.binary)
 
     # ── compose ────────────────────────────────────────────────────────
     class _Search(Input):
