@@ -130,8 +130,20 @@ def pkg_from_command(kind: str, command: str) -> str | None:
             if "/" in t or "@" in t:
                 return t.split("@")[0].rstrip("/").split("/")[-1]
         return cands[-1].split("@")[0] if cands else None
-    # drop bare URLs for non-go managers
-    cands = [t for t in cands if not t.startswith("http")]
+    # resolve URLs to their repo basename (the package name for VCS installs)
+    resolved = []
+    for t in cands:
+        if t.startswith(("http://", "https://", "git+", "ssh://")):
+            # git+https://github.com/owner/repo → "repo"
+            bare = t.split("+", 1)[-1] if "+" in t else t
+            name = bare.rstrip("/").rsplit("/", 1)[-1]
+            if name.endswith(".git"):
+                name = name[:-4]
+            if name:
+                resolved.append(name)
+        else:
+            resolved.append(t)
+    cands = resolved
     if not cands:
         return None
     pkg = cands[0].split("@")[0]
